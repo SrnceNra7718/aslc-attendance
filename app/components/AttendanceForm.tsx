@@ -53,6 +53,10 @@ interface FormContentProps {
   onEdit: () => void;
   setRemarks: (remarks: string | null) => void;
   onEnterFullscreen: () => void;
+  fullscreenError: string | null;
+  displayOptions: { id: string; label: string }[];
+  selectedScreenId: string;
+  onSelectScreen: (screenId: string) => void;
   readOnly: boolean;
   displayOnly: boolean;
 }
@@ -82,6 +86,10 @@ function FormContent({
   onEdit,
   setRemarks,
   onEnterFullscreen,
+  fullscreenError,
+  displayOptions,
+  selectedScreenId,
+  onSelectScreen,
   readOnly,
   displayOnly,
 }: FormContentProps) {
@@ -97,16 +105,50 @@ function FormContent({
 
       {/* Enter-fullscreen button — hidden once in fullscreen */}
       {!readOnly && !displayOnly && (
-        <div className="absolute left-4 top-4 z-10" suppressHydrationWarning>
+        <div
+          className="group absolute left-4 top-4 z-10"
+          suppressHydrationWarning
+        >
           <Button
             variant="outline"
             size="icon"
             className="h-8 w-8"
             onClick={onEnterFullscreen}
-            aria-label="Enter full screen"
+            aria-label="Display attendance fullscreen on selected screen"
+            title="Display on selected screen"
           >
             <Maximize2 className="h-4 w-4" />
           </Button>
+          {displayOptions.length > 1 && (
+            <div className="absolute left-0 top-full hidden min-w-max rounded-md bg-background p-2 shadow-lg group-hover:block group-focus-within:block">
+              <label className="flex flex-col gap-1 text-sm">
+                <span>Choose a display:</span>
+                <select
+                  value={selectedScreenId}
+                  onChange={(event) => onSelectScreen(event.target.value)}
+                  aria-label="Choose fullscreen display"
+                  className="max-w-56 rounded-md border bg-background px-2 py-1 text-foreground"
+                >
+                  <option value="" disabled>
+                    Select a display
+                  </option>
+                  {displayOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {fullscreenError && (
+            <p
+              role="alert"
+              className="mt-2 max-w-64 text-left text-sm text-destructive"
+            >
+              {fullscreenError}
+            </p>
+          )}
         </div>
       )}
 
@@ -209,16 +251,23 @@ export default function AttendanceForm({
   const [logMessage, setLogMessage] = useState<string>("");
   const [isSaveClicked, setIsSaveClicked] = useState<boolean>(false);
 
-  // Fullscreen (single window, no popup)
-  const { isFullscreen, enterFullscreen } = useFullscreen();
+  // Fullscreen on the selected display.
+  const {
+    isFullscreen,
+    fullscreenError,
+    displayOptions,
+    selectedScreenId,
+    selectFullscreenDisplay,
+    enterFullscreenOnSecondScreen,
+  } = useFullscreen();
 
   // Display-only = we are in fullscreen; the form is view-only and clean
   const displayOnly = isFullscreen;
 
-  // Enter fullscreen (single action — exit is via Esc, handled by the hook)
+  // Exit fullscreen with Esc; the hook tracks that browser state.
   const handleEnterFullscreen = useCallback(() => {
-    void enterFullscreen();
-  }, [enterFullscreen]);
+    void enterFullscreenOnSecondScreen();
+  }, [enterFullscreenOnSecondScreen]);
 
   // Lock scrolling while fullscreen (page has no scrollable area)
   useEffect(() => {
@@ -588,6 +637,10 @@ export default function AttendanceForm({
             onEdit={() => setIsEditable(true)}
             setRemarks={setRemarks}
             onEnterFullscreen={handleEnterFullscreen}
+            fullscreenError={fullscreenError}
+            displayOptions={displayOptions}
+            selectedScreenId={selectedScreenId}
+            onSelectScreen={selectFullscreenDisplay}
             readOnly={readOnly}
             displayOnly={displayOnly}
           />
